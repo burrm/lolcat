@@ -53,7 +53,7 @@ proportion.test.twosample.exact.simple <- function(
   mat <- matrix(c(np.g1,sample.size.g1 - np.g1
                   ,np.g2,sample.size.g2 - np.g2), ncol = 2)
   
-  fisher.out <- fisher.test(mat,alternative = alternative[1])
+  fisher.out <- fisher.test(mat,alternative = alternative[1],conf.level = conf.level)
   
   g1.test <- proportion.test.onesample.exact.simple(np = np.g1
                                                     ,sample.size = sample.size.g1
