@@ -1,17 +1,21 @@
 # -----------------------------------------------------------------------------
 # power.proportion.test.onesample.approximate
-# Bug: two.sided uses Phi(z_beta) with z_alpha = z_{alpha/2} — one limb only,
-#      and mismatched one-sided alternatives return NA.
 #
-# Changed (vs an earlier both-limbs draft that kept lolcat's mixed SE):
-#   lolcat 2.0.1 uses a *mixed* SE for the one-limb formula — critical value
-#   with sqrt(pi0*(1-pi0)), powering with sqrt(pi1*(1-pi1)). Extending that
-#   mixed-SE formula to both limbs does *not* match the usual score / H0-
-#   variance z-test (or stats4ROI). For two.sided we therefore use NCP under
-#   H0 SE only:
-#     ncp = |pi1 - pi0| / sqrt(pi0*(1-pi0)/n)
-#     power = 1 - (Phi(z_{1-a/2}; ncp) - Phi(z_{a/2}; ncp))
-#   One-sided branches still follow lolcat's mixed-SE Phi(z_beta) form.
+# Normal-approximation power for a one-sample proportion z test.
+#
+#   Critical values use the null standard error,        sqrt(pi0 * (1 - pi0)).
+#   Spread of the estimate under H1 uses the alternative, sqrt(pi1 * (1 - pi1)).
+#
+# Two-sided power is the sum of both rejection limbs:
+#
+#   mu    = sqrt(n) * |pi0 - pi1|
+#   power = Phi((mu - z_{a/2} * se_null) / se_alt) +
+#           Phi((-z_{a/2} * se_null - mu) / se_alt)
+#
+# Changed from 2.0.3, where the two-sided branch used the null standard error
+# for both steps (a shifted normal with sd = 1). This is the same form as the
+# one-sided branch below, sample.size.proportion.test.onesample.approximate,
+# and power.proportion.test.twosample.approximate.
 # -----------------------------------------------------------------------------
 power.proportion.test.onesample.approximate <- function(
     sample.size, null.hypothesis.proportion, alternative.hypothesis.proportion,
@@ -20,22 +24,15 @@ power.proportion.test.onesample.approximate <- function(
   n <- sample.size
   p0 <- null.hypothesis.proportion
   p1 <- alternative.hypothesis.proportion
-  se.null <- p0 * (1 - p0)
-  se.alternative <- p1 * (1 - p1)
-  se_null <- sqrt(se.null)
-  se_alt <- sqrt(se.alternative)
+  se_null <- sqrt(p0 * (1 - p0))
+  se_alt <- sqrt(p1 * (1 - p1))
   mu <- sqrt(n) * abs(p0 - p1)
 
   if (alternative[1] == "two.sided") {
-    # Score-test / H0-SE both limbs (not lolcat's mixed-SE one-limb extension)
-    ncp <- abs(p1 - p0) / sqrt(se.null / n)
-    zl <- qnorm(alpha / 2)
-    zu <- qnorm(1 - alpha / 2)
-    beta <- pnorm(zu, mean = ncp, sd = 1, lower.tail = TRUE) -
-      pnorm(zl, mean = ncp, sd = 1, lower.tail = TRUE)
-    pow <- 1 - beta
+    z_a <- qnorm(alpha / 2, lower.tail = FALSE)
+    pow <- pnorm((mu - z_a * se_null) / se_alt) +
+      pnorm((-z_a * se_null - mu) / se_alt)
   } else {
-    # lolcat mixed-SE one-sided form (cutoff under H0 SE, power under H1 SE)
     z_alpha <- qnorm(alpha, lower.tail = FALSE)
     z_beta <- (mu - z_alpha * se_null) / se_alt
     pow <- pnorm(z_beta, lower.tail = TRUE)
